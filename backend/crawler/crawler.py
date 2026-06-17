@@ -96,17 +96,19 @@ class Crawler:
         password = self.auth.get("password")
 
         try:
-            # Étape 1 — GET pour récupérer le token CSRF et le PHPSESSID
+            # Vider les cookies existants pour repartir sur une session propre
+            client.cookies.clear()
+
+            # Étape 1 — GET pour récupérer un token CSRF frais
             print(f"[AUTH] Récupération du token CSRF depuis {login_url}")
             response = await client.get(login_url)
-            print(f"[AUTH] Cookies après GET : {dict(client.cookies)}")
 
             soup = BeautifulSoup(response.text, "html.parser")
             token_input = soup.find("input", {"name": "user_token"})
             user_token = token_input["value"] if token_input else ""
             print(f"[AUTH] Token CSRF récupéré : {user_token[:10]}...")
 
-            # Étape 2 — POST avec credentials + token + cookies de session
+            # Étape 2 — POST avec credentials + token
             login_data = {
                 "username": username,
                 "password": password,
@@ -122,13 +124,11 @@ class Crawler:
             )
 
             print(f"[AUTH] Status POST : {response.status_code}")
-            print(f"[AUTH] Location header : {response.headers.get('location', 'aucun')}")
-            print(f"[AUTH] Cookies après POST : {dict(client.cookies)}")
+            print(f"[AUTH] Location : {response.headers.get('location', 'aucun')}")
 
             # 302 vers index.php = succès
             if response.status_code == 302:
                 location = response.headers.get("location", "")
-                print(f"[AUTH] Location : {location}")
                 if "index.php" in location:
                     base = login_url.rsplit("/login.php", 1)[0]
                     await client.get(f"{base}/index.php", follow_redirects=True)
@@ -144,6 +144,16 @@ class Crawler:
 
     async def crawl_with_client(self, client: httpx.AsyncClient) -> dict:
         """Crawl en utilisant un client httpx existant (session partagée)"""
+        # Réinitialisation de l'état à chaque scan
+        self.visited = set()
+        self.to_visit = [self.target]
+        self.results = {
+            "pages": [],
+            "forms": [],
+            "inputs": [],
+            "technologies": []
+        }
+        
         while self.to_visit and len(self.visited) < self.max_pages:
             url = self.to_visit.pop(0)
 

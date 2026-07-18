@@ -2,7 +2,7 @@ import { useState, useEffect } from "react"
 import axios from "axios"
 import { Shield, Search, AlertTriangle, CheckCircle, Download, ChevronDown, ChevronUp, Terminal, Wifi } from "lucide-react"
 
-const API = "http://localhost:8000"
+const API = import.meta.env.VITE_API_URL
 
 const SEVERITY_CONFIG = {
   Critical: { color: "#f85149", bg: "#3d1a1a", border: "#6e2e2e" },

@@ -50,6 +50,7 @@ class ScanRequest(BaseModel):
     target: str
     modules: list[str] = ["xss", "sqli", "headers"]
     auth: Optional[dict] = None
+    allow_manual: bool = False
 
 class ScanResponse(BaseModel):
     target: str
@@ -72,7 +73,7 @@ def get_allowed_targets():
 async def launch_scan(request: ScanRequest):
     global last_scan_result
 
-    if not is_target_allowed(request.target):
+    if not request.allow_manual and not is_target_allowed(request.target):
         return ScanResponse(target=request.target, status="target_not_allowed")
 
     async with httpx.AsyncClient(

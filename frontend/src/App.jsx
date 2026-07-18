@@ -157,6 +157,7 @@ export default function App() {
   const [logs, setLogs] = useState([])
   const [result, setResult] = useState(null)
   const [filter, setFilter] = useState("All")
+  const [selectionMode, setSelectionMode] = useState("select") // select | manual
 
   // Charger la liste des cibles autorisées au montage
   useEffect(() => {
@@ -180,20 +181,27 @@ export default function App() {
     setModules(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m])
   }
 
+  const normalizeTarget = (value) => {
+    if (!value) return ""
+    return value.match(/^https?:\/\//i) ? value : `http://${value}`
+  }
+
   const startScan = async () => {
     if (!target) return
+    const normalizedTarget = normalizeTarget(target)
     setStatus("scanning")
     setLogs([])
     setResult(null)
 
-    addLog(`Initialisation du scan sur ${target}`, "info")
+    addLog(`Initialisation du scan sur ${normalizedTarget}`, "info")
     if (useAuth) addLog(`Authentification activée — ${loginUrl}`, "info")
     addLog(`Modules actifs : ${modules.join(", ")}`, "info")
 
     const payload = {
-      target,
+      target: normalizedTarget,
       modules,
-      auth: useAuth ? { login_url: loginUrl, username, password } : null
+      auth: useAuth ? { login_url: loginUrl, username, password } : null,
+      allow_manual: selectionMode === "manual"
     }
 
     try {
@@ -309,16 +317,48 @@ export default function App() {
             <label style={{ display: "block", fontSize: 11, color: "#8b949e", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
               Cible — sites de test autorisés uniquement
             </label>
-            <select
-              style={selectStyle}
-              value={target}
-              onChange={e => setTarget(e.target.value)}
-            >
-              {allowedTargets.length === 0 && <option value="">Chargement...</option>}
-              {allowedTargets.map(host => (
-                <option key={host} value={`http://${host}`}>{host}</option>
-              ))}
-            </select>
+            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+              <button
+                type="button"
+                style={btnStyle(selectionMode === "select")}
+                onClick={() => {
+                  setSelectionMode("select")
+                  if (!target && allowedTargets.length > 0) {
+                    setTarget(`http://${allowedTargets[0]}`)
+                  }
+                }}
+              >
+                Sélection
+              </button>
+              <button
+                type="button"
+                style={btnStyle(selectionMode === "manual")}
+                onClick={() => setSelectionMode("manual")}
+              >
+                Saisie manuelle
+              </button>
+            </div>
+
+            {selectionMode === "select" ? (
+              <select
+                style={selectStyle}
+                value={target}
+                onChange={e => setTarget(e.target.value)}
+              >
+                {allowedTargets.length === 0 && <option value="">Chargement...</option>}
+                {allowedTargets.map(host => (
+                  <option key={host} value={`http://${host}`}>{host}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                style={inputStyle}
+                placeholder="https://example.com"
+                value={target}
+                onChange={e => setTarget(e.target.value)}
+              />
+            )}
+
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 11, color: "#8b949e" }}>
               <AlertTriangle size={12} color="#d29922" />
               Pour des raisons légales, seuls les sites volontairement vulnérables sont scannables.
@@ -441,4 +481,4 @@ export default function App() {
       `}</style>
     </div>
   )
-}
+} 
